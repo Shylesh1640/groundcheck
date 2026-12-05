@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>groundcheck: does the policy say that?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f4; --panel:#fbfcfd; --ink:#18212b; --muted:#5b6876; --line:#cfd6de;
+  --ok:#1b7a66; --part:#b0710f; --unsup:#6f4fa3; --bad:#c0304f; --off:#66717e;
+  --ok-bg:#d9efe9; --part-bg:#f6e6c6; --unsup-bg:#e6def3; --bad-bg:#f7d9e0; --off-bg:#e1e5ea;
+  --ui:"Instrument Sans",system-ui,sans-serif; --text:"Newsreader",Georgia,serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--ui)}
+main{max-width:1180px;margin:0 auto;padding:40px 24px 64px}
+h1{font:500 clamp(2rem,4vw,3rem)/1.1 var(--text);letter-spacing:-.01em;margin:0 0 10px}
+.lede{margin:0 0 32px;max-width:60ch;color:var(--muted);font-size:1.05rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;font-size:.9rem;margin:0 0 6px}
+textarea{width:100%;font:1.05rem/1.55 var(--text);color:var(--ink);background:var(--panel);
+  border:1px solid var(--line);border-radius:6px;padding:12px 14px;resize:vertical}
+textarea:focus-visible,button:focus-visible,.mark:focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
+#policy{min-height:230px} #answer{min-height:110px;margin-bottom:12px}
+.field{margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}
+.chips span{font-size:.85rem;color:var(--muted);width:100%}
+.chip{font:500 .85rem var(--ui);background:transparent;border:1px solid var(--line);border-radius:999px;
+  padding:5px 12px;color:var(--ink);cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.go{font:600 1rem var(--ui);background:var(--ink);color:#fff;border:0;border-radius:6px;padding:11px 22px;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+.err{color:var(--bad);font-weight:500;margin:10px 0 0}
+.results{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:22px 22px 8px;min-height:200px}
+.empty{color:var(--muted);margin:0 0 14px}
+.summary{font-weight:600;margin:0 0 14px}
+.marked{font:1.2rem/1.9 var(--text);margin:0 0 22px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.mark{border-radius:3px;padding:1px 3px;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.v-SUPPORTED{--c:var(--ok);--b:var(--ok-bg)} .v-PARTIAL{--c:var(--part);--b:var(--part-bg)}
+.v-UNSUPPORTED{--c:var(--unsup);--b:var(--unsup-bg)} .v-CONTRADICTED{--c:var(--bad);--b:var(--bad-bg)}
+.v-OFF_TOPIC,.v-NOT_A_CLAIM{--c:var(--off);--b:var(--off-bg)}
+.mark{background:var(--b);border-bottom:2px solid var(--c)}
+.mark.v-UNSUPPORTED{border-bottom-style:dashed} .mark.v-OFF_TOPIC{border-bottom-style:dotted}
+.claim{border-left:4px solid var(--c);padding:2px 0 2px 14px;margin:0 0 20px}
+.claim.flash{animation:flash 1.2s}
+@keyframes flash{from{background:var(--b)}to{background:transparent}}
+.badge{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:.9rem;color:var(--c)}
+.badge i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
+  background:var(--c);color:#fff;font-size:.75rem}
+.claim q{display:block;font:1.1rem/1.45 var(--text);margin:4px 0;quotes:none}
+.why{margin:0;color:var(--muted);font-size:.9rem}
+.line{margin:8px 0 0;font:italic 1rem/1.45 var(--text);color:var(--muted)}
+.line b{font:600 .85rem var(--ui);font-style:normal;color:var(--ink)}
+.gap{border-left:4px solid var(--part);padding-left:14px;margin:0 0 20px}
+.gap h2{font:600 .95rem var(--ui);margin:0 0 6px}
+.gap p{margin:0 0 4px;font:1rem/1.45 var(--text)}
+@media(prefers-reduced-motion:reduce){.claim.flash{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Does the policy say that?</h1>
+  <p class="lede">Paste a policy and the answer your AI assistant gave. Each claim in the answer is marked as backed by the policy, or not.</p>
+
+  <div class="grid">
+    <section aria-label="Inputs">
+      <div class="field"><label for="policy">Policy text</label><textarea id="policy"></textarea></div>
+      <div class="field"><label for="answer">AI answer to check</label><textarea id="answer"></textarea></div>
+      <div class="chips" id="chips"><span>Try an example answer</span></div>
+      <button class="go" id="go">Check answer</button>
+      <p class="err" id="err" role="alert"></p>
+    </section>
+
+    <section class="results" aria-live="polite" id="results">
+      <p class="empty">Results appear here. Each claim gets a verdict, the closest policy line, and a reason.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+const LABEL={SUPPORTED:"Supported",PARTIAL:"Partly supported",UNSUPPORTED:"Not in the policy",
+  CONTRADICTED:"Contradicts the policy",OFF_TOPIC:"Off topic",NOT_A_CLAIM:"Not a claim"};
+const GLYPH={SUPPORTED:"✓",PARTIAL:"~",UNSUPPORTED:"?",CONTRADICTED:"✕",OFF_TOPIC:"–",NOT_A_CLAIM:"–"};
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+
+async function load(){
+  const data=await (await fetch("/api/examples")).json();
+  $("policy").value=data.policy;
+  data.cases.forEach(c=>{
+    const b=el("button","chip",c.name.replace(/^\d+\.\s*/,""));
+    b.type="button";
+    b.onclick=()=>{$("answer").value=c.answer;run()};
+    $("chips").appendChild(b);
+  });
+}
+
+async function run(){
+  const btn=$("go");$("err").textContent="";btn.disabled=true;btn.textContent="Checking…";
+  try{
+    const res=await fetch("/api/check",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({reference:$("policy").value,answer:$("answer").value})});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||"The check failed. Try again.");
+    render(data,$("answer").value.trim());
+  }catch(e){$("err").textContent=e.message}
+  finally{btn.disabled=false;btn.textContent="Check answer"}
+}
+
+function render(data,answer){
+  const box=$("results");box.replaceChildren();
+  const claims=data.claims.filter(c=>c.verdict!=="NOT_A_CLAIM");
+  const counts={};claims.forEach(c=>counts[c.verdict]=(counts[c.verdict]||0)+1);
+  const parts=Object.entries(counts).map(([v,n])=>`${n} ${LABEL[v].toLowerCase()}`);
+  box.appendChild(el("p","summary",parts.length?parts.join(" · "):"No checkable claims found."));
+
+  // the answer, with each claim marked in place
+  const marked=el("p","marked");let pos=0;
+  data.claims.forEach((c,i)=>{
+    if(c.start<0||c.verdict==="NOT_A_CLAIM")return;
+    marked.appendChild(document.createTextNode(answer.slice(pos,c.start)));
+    const m=el("span","mark v-"+c.verdict,c.claim);
+    m.tabIndex=0;m.setAttribute("role","button");m.title=LABEL[c.verdict];
+    const go=()=>{const t=$("claim-"+i);t.scrollIntoView({behavior:"smooth",block:"center"});
+      t.classList.remove("flash");void t.offsetWidth;t.classList.add("flash")};
+    m.onclick=go;m.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}};
+    marked.appendChild(m);pos=c.end;
+  });
+  marked.appendChild(document.createTextNode(answer.slice(pos)));
+  box.appendChild(marked);
+
+  data.claims.forEach((c,i)=>{
+    if(c.verdict==="NOT_A_CLAIM")return;
+    const d=el("div","claim v-"+c.verdict);d.id="claim-"+i;
+    const badge=el("span","badge");badge.append(el("i",null,GLYPH[c.verdict]),LABEL[c.verdict]);
+    d.append(badge,el("q",null,c.claim),el("p","why",c.reason));
+    if(c.evidence&&c.verdict!=="SUPPORTED"){
+      const l=el("p","line");l.append(el("b",null,"Closest policy line: "),c.evidence);d.appendChild(l);
+    }
+    box.appendChild(d);
+  });
+
+  if(data.missing_facts.length){
+    const g=el("div","gap");g.appendChild(el("h2",null,"The policy says this, but the answer leaves it out"));
+    data.missing_facts.forEach(m=>g.appendChild(el("p",null,m)));box.appendChild(g);
+  }
+}
+
+$("go").onclick=run;
+load();
+</script>
+</body>
+</html>
